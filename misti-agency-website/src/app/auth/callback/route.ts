@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { ALLOWED_ADMIN_EMAIL } from "@/lib/auth/session";
 
 export async function GET(request: Request) {
   const requestUrl = new URL(request.url);
   const code = requestUrl.searchParams.get("code");
-  const next = requestUrl.searchParams.get("next") ?? "/dashboard";
+  const rawNext = requestUrl.searchParams.get("next");
+  const next = rawNext ?? "/dashboard";
 
   const forwardedHost = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
   const forwardedProto = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() || "https";
@@ -16,15 +18,19 @@ export async function GET(request: Request) {
     ? `${forwardedProto}://${forwardedHost}`
     : process.env.NEXT_PUBLIC_APP_URL || requestUrl.origin;
 
-  const safeNext = next.startsWith("/") ? next : "/dashboard";
+  let safeNext = next.startsWith("/") && !next.startsWith("//") ? next : "/dashboard";
 
   if (code) {
     const supabase = await createServerSupabaseClient();
     if (supabase) {
-      const { error } = await supabase.auth.exchangeCodeForSession(code);
+      const { data, error } = await supabase.auth.exchangeCodeForSession(code);
       if (error) {
         console.error("OAuth callback error:", error.message);
         return NextResponse.redirect(`${baseUrl}/login?error=oauth_failed`);
+      }
+      const signedInEmail = data?.user?.email?.toLowerCase();
+      if (signedInEmail === ALLOWED_ADMIN_EMAIL && (!rawNext || safeNext === "/dashboard")) {
+        safeNext = "/admin";
       }
     }
   }
