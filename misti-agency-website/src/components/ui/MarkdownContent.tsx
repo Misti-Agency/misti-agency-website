@@ -6,7 +6,8 @@ import React from "react";
  */
 export function MarkdownContent({ content }: { content: string }) {
   const blocks = content
-    .split(/\n\n+/)
+    .replace(/\r\n?/g, "\n")
+    .split(/\n\s*\n+/)
     .map((b) => b.trim())
     .filter(Boolean);
 

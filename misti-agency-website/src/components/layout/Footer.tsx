@@ -18,6 +18,8 @@ const footerGroups = [
       { label: "AI & Automation", href: "/services/ai-automation" },
       { label: "Design & Branding", href: "/services/design-branding" },
       { label: "Digital Marketing", href: "/services/digital-marketing" },
+      { label: "Social Media Management", href: "/social-media-management" },
+      { label: "Paid Advertising", href: "/paid-advertising" },
     ],
   },
   {
