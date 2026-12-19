@@ -33,7 +33,7 @@ const THIRD_PARTY_COSTS = [
   },
 ];
 
-export function PricingContent({ catalog }: { catalog: PricingCatalog }) {
+export function PricingContent({ catalog }: { catalog: PricingCatalog & { usdRateSource?: "live" | "fallback" } }) {
   const [yearly, setYearly] = useState(false);
   const [currency, setCurrency] = useState<"INR" | "USD">("INR");
 
@@ -59,7 +59,8 @@ export function PricingContent({ catalog }: { catalog: PricingCatalog }) {
           </p>
         </div>
 
-        <div className="inline-flex self-start items-center gap-1 rounded-full border border-[#D9D9D9] bg-[#F5F7FA] p-1">
+        <div className="flex flex-col items-start md:items-end gap-1.5">
+        <div className="inline-flex items-center gap-1 rounded-full border border-[#D9D9D9] bg-[#F5F7FA] p-1">
           <button
             type="button"
             onClick={() => setCurrency("INR")}
@@ -78,6 +79,13 @@ export function PricingContent({ catalog }: { catalog: PricingCatalog }) {
           >
             USD ($)
           </button>
+        </div>
+        {currency === "USD" && (
+          <p className="text-[11px] font-medium text-[#5B6472]">
+            {catalog.usdRateSource === "live" ? "Live rate:" : "Approx. rate:"}{" "}
+            1 USD = ₹{catalog.usdExchangeRate.toFixed(2)} (auto-updated)
+          </p>
+        )}
         </div>
       </div>
 

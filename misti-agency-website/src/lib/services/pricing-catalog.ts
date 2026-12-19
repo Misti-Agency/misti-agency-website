@@ -4,8 +4,14 @@ import {
   computeYearlyInr,
   type PricingCatalog,
 } from "@/lib/data/pricing-catalog";
+import { getLiveUsdToInrRate } from "@/lib/services/exchange-rate";
 
 export const PRICING_CATALOG_KEY = "pricing_catalog";
+
+export interface LivePricingCatalog extends PricingCatalog {
+  usdRateSource: "live" | "fallback";
+  usdRateUpdatedAt: string | null;
+}
 
 export function mergePricingCatalog(
   raw: Partial<PricingCatalog> | null | undefined
@@ -52,22 +58,41 @@ export function mergePricingCatalog(
   };
 }
 
-export async function getPricingCatalog(): Promise<PricingCatalog> {
+export async function getPricingCatalog(options?: {
+  useLiveUsdRate?: boolean;
+}): Promise<LivePricingCatalog> {
+  const useLive = options?.useLiveUsdRate !== false;
   const supabase = createPublicSupabaseClient();
-  if (!supabase) return DEFAULT_PRICING_CATALOG;
 
-  const { data, error } = await supabase
-    .from("site_settings")
-    .select("value")
-    .eq("key", PRICING_CATALOG_KEY)
-    .eq("is_public", true)
-    .maybeSingle();
+  let baseCatalog = DEFAULT_PRICING_CATALOG;
+  if (supabase) {
+    const { data, error } = await supabase
+      .from("site_settings")
+      .select("value")
+      .eq("key", PRICING_CATALOG_KEY)
+      .eq("is_public", true)
+      .maybeSingle();
 
-  if (error || !data?.value) {
-    return DEFAULT_PRICING_CATALOG;
+    if (!error && data?.value) {
+      baseCatalog = mergePricingCatalog(data.value as Partial<PricingCatalog>);
+    }
   }
 
-  return mergePricingCatalog(data.value as Partial<PricingCatalog>);
+  if (!useLive) {
+    return {
+      ...baseCatalog,
+      usdRateSource: "fallback",
+      usdRateUpdatedAt: null,
+    };
+  }
+
+  const liveFx = await getLiveUsdToInrRate(baseCatalog.usdExchangeRate);
+  return {
+    ...baseCatalog,
+    usdExchangeRate: liveFx.rate,
+    usdRateSource: liveFx.source,
+    usdRateUpdatedAt: liveFx.updatedAt,
+  };
 }
 
 export interface AuthoritativePriceResult {
@@ -78,22 +103,22 @@ export interface AuthoritativePriceResult {
   currency: "INR" | "USD";
   amountMajor: number;
   amountMinor: number;
+  appliedUsdRate: number;
+  usdRateSource: "live" | "fallback";
   requiresCustomQuote: boolean;
   discountAppliedPercent: number;
   razorpayConfigured: boolean;
 }
 
 /**
- * Authoritative server-side price resolver.
- * Checkout / Razorpay order creation must ALWAYS call this on the server
- * and never trust client-supplied prices.
+ * Authoritative server-side price resolver using live USD/INR exchange rate.
  */
 export async function resolveAuthoritativePlanPrice(params: {
   planId: string;
   billingPeriod?: "one-time" | "monthly" | "yearly";
   currency?: "INR" | "USD";
 }): Promise<AuthoritativePriceResult | null> {
-  const catalog = await getPricingCatalog();
+  const catalog = await getPricingCatalog({ useLiveUsdRate: true });
   const currency: "INR" | "USD" = params.currency === "USD" ? "USD" : "INR";
   const razorpayConfigured = Boolean(
     process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET
@@ -115,6 +140,8 @@ export async function resolveAuthoritativePlanPrice(params: {
         currency,
         amountMajor: 0,
         amountMinor: 0,
+        appliedUsdRate: catalog.usdExchangeRate,
+        usdRateSource: catalog.usdRateSource,
         requiresCustomQuote: true,
         discountAppliedPercent: 0,
         razorpayConfigured,
@@ -129,6 +156,8 @@ export async function resolveAuthoritativePlanPrice(params: {
       currency,
       amountMajor: major,
       amountMinor: major * 100,
+      appliedUsdRate: catalog.usdExchangeRate,
+      usdRateSource: catalog.usdRateSource,
       requiresCustomQuote: false,
       discountAppliedPercent: 0,
       razorpayConfigured,
@@ -150,6 +179,8 @@ export async function resolveAuthoritativePlanPrice(params: {
       currency,
       amountMajor: major,
       amountMinor: major * 100,
+      appliedUsdRate: catalog.usdExchangeRate,
+      usdRateSource: catalog.usdRateSource,
       requiresCustomQuote: false,
       discountAppliedPercent: isYearly ? catalog.yearlyDiscountPercent : 0,
       razorpayConfigured,
@@ -167,6 +198,8 @@ export async function resolveAuthoritativePlanPrice(params: {
       currency,
       amountMajor: major,
       amountMinor: major * 100,
+      appliedUsdRate: catalog.usdExchangeRate,
+      usdRateSource: catalog.usdRateSource,
       requiresCustomQuote: false,
       discountAppliedPercent: 0,
       razorpayConfigured,
@@ -184,6 +217,8 @@ export async function resolveAuthoritativePlanPrice(params: {
       currency,
       amountMajor: major,
       amountMinor: major * 100,
+      appliedUsdRate: catalog.usdExchangeRate,
+      usdRateSource: catalog.usdRateSource,
       requiresCustomQuote: false,
       discountAppliedPercent: 0,
       razorpayConfigured,
@@ -202,6 +237,8 @@ export async function resolveAuthoritativePlanPrice(params: {
         currency,
         amountMajor: major,
         amountMinor: major * 100,
+        appliedUsdRate: catalog.usdExchangeRate,
+        usdRateSource: catalog.usdRateSource,
         requiresCustomQuote: false,
         discountAppliedPercent: 0,
         razorpayConfigured,
