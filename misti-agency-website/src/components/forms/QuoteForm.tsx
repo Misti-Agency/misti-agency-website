@@ -1,9 +1,30 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { CheckCircle2, AlertCircle, Loader2, ArrowRight } from "lucide-react";
+import Link from "next/link";
+import {
+  CheckCircle2,
+  AlertCircle,
+  Loader2,
+  ArrowRight,
+  Sparkles,
+  X,
+} from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { SERVICE_PILLARS } from "@/lib/data/services";
+import { formatCurrencyAmount } from "@/lib/data/pricing-catalog";
+import { useCurrency } from "@/lib/hooks/useCurrency";
+
+export interface SelectedQuotePlan {
+  planId: string;
+  planName: string;
+  category: "project" | "subscription" | "social-media" | "paid-ads" | "service";
+  billingPeriod: "one-time" | "monthly" | "yearly";
+  amountInr: number;
+  usdRate: number;
+  requiresCustomQuote: boolean;
+  discountAppliedPercent: number;
+}
 
 const BUDGET_RANGES = [
   "Under ₹25,000 / < $300",
@@ -22,19 +43,70 @@ const TIMELINES = [
   "Flexible",
 ];
 
-export function QuoteForm({ defaultService }: { defaultService?: string }) {
-  const matchedService =
-    SERVICE_PILLARS.find((s) => s.slug === defaultService)?.name || "";
+function getInitialService(
+  defaultService?: string,
+  selectedPlan?: SelectedQuotePlan | null
+): string {
+  const matchedSlug = SERVICE_PILLARS.find(
+    (s) => s.slug === defaultService
+  )?.name;
+  if (matchedSlug) return matchedSlug;
+
+  if (selectedPlan) {
+    if (selectedPlan.requiresCustomQuote) {
+      return "Multiple Services / Custom Solution";
+    }
+    if (
+      selectedPlan.category === "social-media" ||
+      selectedPlan.category === "paid-ads"
+    ) {
+      return (
+        SERVICE_PILLARS.find((s) => s.slug === "digital-marketing")?.name ||
+        SERVICE_PILLARS[1]?.name ||
+        "Digital Marketing"
+      );
+    }
+    return (
+      SERVICE_PILLARS.find((s) => s.slug === "website-development")?.name ||
+      SERVICE_PILLARS[1]?.name ||
+      "Website Development"
+    );
+  }
+
+  return SERVICE_PILLARS[1]?.name || SERVICE_PILLARS[0]?.name || "Website Development";
+}
+
+function getInitialBudget(selectedPlan?: SelectedQuotePlan | null): string {
+  if (!selectedPlan) return BUDGET_RANGES[1];
+  if (selectedPlan.requiresCustomQuote) return BUDGET_RANGES[5];
+  if (selectedPlan.amountInr < 25000) return BUDGET_RANGES[0];
+  if (selectedPlan.amountInr <= 75000) return BUDGET_RANGES[1];
+  if (selectedPlan.amountInr <= 200000) return BUDGET_RANGES[2];
+  return BUDGET_RANGES[3];
+}
+
+export function QuoteForm({
+  defaultService,
+  selectedPlan = null,
+}: {
+  defaultService?: string;
+  selectedPlan?: SelectedQuotePlan | null;
+}) {
+  const [currency] = useCurrency();
+  const [activePlan, setActivePlan] = useState<SelectedQuotePlan | null>(
+    selectedPlan
+  );
 
   const [form, setForm] = useState({
     name: "",
     email: "",
     country: "India",
     phone: "",
-    required_service: matchedService || SERVICE_PILLARS[1].name,
+    required_service: getInitialService(defaultService, selectedPlan),
     description: "",
-    budget_range: BUDGET_RANGES[1],
-    expected_timeline: TIMELINES[1],
+    budget_range: getInitialBudget(selectedPlan),
+    expected_timeline:
+      selectedPlan?.category === "subscription" ? TIMELINES[3] : TIMELINES[1],
     reference_links: "",
   });
 
@@ -42,17 +114,44 @@ export function QuoteForm({ defaultService }: { defaultService?: string }) {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
+  const formattedPlanPrice = activePlan
+    ? activePlan.requiresCustomQuote
+      ? "Custom Quotation"
+      : `${formatCurrencyAmount(
+          activePlan.amountInr,
+          currency,
+          activePlan.usdRate
+        )}${
+          activePlan.billingPeriod === "one-time"
+            ? " (Starting / One-time)"
+            : activePlan.billingPeriod === "yearly"
+              ? `/year (${activePlan.discountAppliedPercent}% off)`
+              : "/month"
+        }`
+    : null;
+
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setSubmitting(true);
     setError(null);
     setSuccess(null);
 
+    const finalDescription = activePlan
+      ? `[Selected Plan: ${activePlan.planName} — ${formattedPlanPrice}${
+          !activePlan.requiresCustomQuote && currency === "USD"
+            ? ` | Base: ₹${activePlan.amountInr.toLocaleString("en-IN")}`
+            : ""
+        }]\n\n${form.description.trim()}`
+      : form.description;
+
     try {
       const res = await fetch("/api/v1/inquiries", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
+        body: JSON.stringify({
+          ...form,
+          description: finalDescription,
+        }),
       });
       const json = await res.json();
 
@@ -68,12 +167,13 @@ export function QuoteForm({ defaultService }: { defaultService?: string }) {
           email: "",
           country: "India",
           phone: "",
-          required_service: SERVICE_PILLARS[1].name,
+          required_service: SERVICE_PILLARS[1]?.name || "Website Development",
           description: "",
           budget_range: BUDGET_RANGES[1],
           expected_timeline: TIMELINES[1],
           reference_links: "",
         });
+        setActivePlan(null);
       }
     } catch {
       setError("Network error while submitting. Please try again.");
@@ -87,6 +187,39 @@ export function QuoteForm({ defaultService }: { defaultService?: string }) {
       onSubmit={handleSubmit}
       className="space-y-6 rounded-[14px] border border-[#D9D9D9] bg-white p-6 sm:p-8"
     >
+      {activePlan && (
+        <div className="flex items-start justify-between gap-3 rounded-[10px] border border-[#009DFF] bg-[#009DFF]/5 p-4">
+          <div className="flex items-start gap-2.5">
+            <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-[#009DFF]" />
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wider text-[#0C85D0]">
+                Selected Plan From Pricing
+              </p>
+              <p className="mt-0.5 text-sm font-bold text-[#111111]">
+                {activePlan.planName} — {formattedPlanPrice}
+              </p>
+              <p className="mt-1 text-xs text-[#4B5563]">
+                Included automatically with your quotation request.{" "}
+                <Link
+                  href="/pricing"
+                  className="font-semibold text-[#0C85D0] underline"
+                >
+                  Change plan
+                </Link>
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setActivePlan(null)}
+            aria-label="Remove selected plan"
+            className="rounded p-1 text-[#4B5563] hover:bg-white hover:text-[#111111] cursor-pointer"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+
       {success && (
         <div className="flex items-start gap-3 rounded-[10px] border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
           <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />

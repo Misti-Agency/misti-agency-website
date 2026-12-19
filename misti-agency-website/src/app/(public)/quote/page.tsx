@@ -1,6 +1,12 @@
 import type { Metadata } from "next";
 import { ShieldCheck, Clock, FileCheck2 } from "lucide-react";
-import { QuoteForm } from "@/components/forms/QuoteForm";
+import {
+  QuoteForm,
+  type SelectedQuotePlan,
+} from "@/components/forms/QuoteForm";
+import { resolveAuthoritativePlanPrice } from "@/lib/services/pricing-catalog";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Request a Quote",
@@ -11,9 +17,36 @@ export const metadata: Metadata = {
 export default async function QuotePage({
   searchParams,
 }: {
-  searchParams: Promise<{ service?: string }>;
+  searchParams: Promise<{ service?: string; plan?: string; billing?: string }>;
 }) {
-  const { service } = await searchParams;
+  const { service, plan, billing } = await searchParams;
+
+  let selectedPlan: SelectedQuotePlan | null = null;
+  if (plan) {
+    const resolved = await resolveAuthoritativePlanPrice({
+      planId: plan,
+      billingPeriod:
+        billing === "yearly"
+          ? "yearly"
+          : billing === "monthly"
+            ? "monthly"
+            : "one-time",
+      currency: "INR",
+    });
+
+    if (resolved) {
+      selectedPlan = {
+        planId: resolved.planId,
+        planName: resolved.planName,
+        category: resolved.category,
+        billingPeriod: resolved.billingPeriod,
+        amountInr: resolved.amountMajor,
+        usdRate: resolved.appliedUsdRate,
+        requiresCustomQuote: resolved.requiresCustomQuote,
+        discountAppliedPercent: resolved.discountAppliedPercent,
+      };
+    }
+  }
 
   return (
     <>
@@ -36,7 +69,7 @@ export default async function QuotePage({
       <section className="bg-white">
         <div className="mx-auto grid max-w-7xl gap-10 px-4 py-16 sm:px-6 lg:grid-cols-12 lg:px-8">
           <div className="lg:col-span-8">
-            <QuoteForm defaultService={service} />
+            <QuoteForm defaultService={service} selectedPlan={selectedPlan} />
           </div>
 
           <aside className="space-y-6 lg:col-span-4">
