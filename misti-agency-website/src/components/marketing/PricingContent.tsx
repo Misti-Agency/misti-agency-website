@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useCurrency } from "@/lib/hooks/useCurrency";
 import Link from "next/link";
 import {
   Check,
@@ -35,7 +36,7 @@ const THIRD_PARTY_COSTS = [
 
 export function PricingContent({ catalog }: { catalog: PricingCatalog & { usdRateSource?: "live" | "fallback" } }) {
   const [yearly, setYearly] = useState(false);
-  const [currency, setCurrency] = useState<"INR" | "USD">("INR");
+  const [currency, setCurrency] = useCurrency();
 
   const fmt = (inr: number) =>
     formatCurrencyAmount(inr, currency, catalog.usdExchangeRate);

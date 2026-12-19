@@ -7,16 +7,25 @@ import {
   formatCurrencyAmount,
   type PricingCatalog,
 } from "@/lib/data/pricing-catalog";
+import { useCurrency } from "@/lib/hooks/useCurrency";
+import { CurrencyToggle } from "@/components/marketing/CurrencyToggle";
 import { GrowthInquiryForm } from "@/components/marketing/GrowthInquiryForm";
 
-export function SocialMediaPageContent({ catalog }: { catalog: PricingCatalog }) {
+export function SocialMediaPageContent({
+  catalog,
+}: {
+  catalog: PricingCatalog & { usdRateSource?: "live" | "fallback" };
+}) {
+  const [currency, setCurrency] = useCurrency();
   const [selectedPlanId, setSelectedPlanId] = useState(
-    catalog.socialMediaPlans[1]?.id || catalog.socialMediaPlans[0]?.id || "smm-starter"
+    catalog.socialMediaPlans[1]?.id ||
+      catalog.socialMediaPlans[0]?.id ||
+      "smm-starter"
   );
 
   const smmAddons = catalog.addons.filter((a) => a.category === "social-media");
   const fmt = (n: number) =>
-    formatCurrencyAmount(n, "INR", catalog.usdExchangeRate);
+    formatCurrencyAmount(n, currency, catalog.usdExchangeRate);
 
   return (
     <div className="max-w-[1120px] mx-auto px-6 py-16 text-[#111111]">
@@ -35,19 +44,28 @@ export function SocialMediaPageContent({ catalog }: { catalog: PricingCatalog })
             caps and clear business rules.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Link
-            href="/paid-advertising"
-            className="inline-flex items-center gap-1.5 rounded border border-[#D9D9D9] bg-white px-4 py-2 text-xs font-semibold text-[#111111] hover:bg-[#F5F7FA]"
-          >
-            Paid Advertising Plans <ArrowRight className="h-3.5 w-3.5" />
-          </Link>
-          <Link
-            href="/pricing"
-            className="inline-flex items-center gap-1.5 rounded border border-[#D9D9D9] bg-[#F5F7FA] px-4 py-2 text-xs font-semibold text-[#5B6472] hover:text-[#111111]"
-          >
-            All Agency Pricing
-          </Link>
+
+        <div className="flex flex-col items-start md:items-end gap-3">
+          <CurrencyToggle
+            currency={currency}
+            onChange={setCurrency}
+            usdExchangeRate={catalog.usdExchangeRate}
+            usdRateSource={catalog.usdRateSource}
+          />
+          <div className="flex flex-wrap gap-2">
+            <Link
+              href="/paid-advertising"
+              className="inline-flex items-center gap-1.5 rounded border border-[#D9D9D9] bg-white px-4 py-2 text-xs font-semibold text-[#111111] hover:bg-[#F5F7FA]"
+            >
+              Paid Advertising Plans <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+            <Link
+              href="/pricing"
+              className="inline-flex items-center gap-1.5 rounded border border-[#D9D9D9] bg-[#F5F7FA] px-4 py-2 text-xs font-semibold text-[#5B6472] hover:text-[#111111]"
+            >
+              All Agency Pricing
+            </Link>
+          </div>
         </div>
       </div>
 
@@ -140,7 +158,9 @@ export function SocialMediaPageContent({ catalog }: { catalog: PricingCatalog })
               key={addon.id}
               className="rounded-lg border border-[#D9D9D9] bg-[#F5F7FA] p-4"
             >
-              <p className="text-sm font-semibold text-[#111111]">{addon.name}</p>
+              <p className="text-sm font-semibold text-[#111111]">
+                {addon.name}
+              </p>
               <p className="mt-2 font-heading font-bold text-lg text-[#009DFF]">
                 {fmt(addon.priceInr)}{" "}
                 <span className="text-xs font-normal text-[#5B6472]">
@@ -194,6 +214,7 @@ export function SocialMediaPageContent({ catalog }: { catalog: PricingCatalog })
         <GrowthInquiryForm
           key={selectedPlanId}
           inquiryType="social-media"
+          currency={currency}
           defaultPlanId={selectedPlanId}
           plans={catalog.socialMediaPlans.map((p) => ({
             id: p.id,

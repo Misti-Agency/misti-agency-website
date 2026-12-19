@@ -6,6 +6,7 @@ import { resolveAuthoritativePlanPrice } from "@/lib/services/pricing-catalog";
 
 const growthInquirySchema = z.object({
   inquiryType: z.enum(["social-media", "paid-ads"]),
+  currency: z.enum(["INR", "USD"]).optional().default("INR"),
   name: z.string().trim().min(2, "Please enter your name").max(120),
   email: z.string().trim().email("Please enter a valid email").max(160),
   phone: z.string().trim().min(7, "Please enter a valid phone/WhatsApp number").max(30),
@@ -27,7 +28,9 @@ export async function POST(request: Request) {
   if (!parsed.success) {
     return NextResponse.json(
       {
-        error: parsed.error.issues[0]?.message || "Please check all required fields.",
+        error:
+          parsed.error.issues[0]?.message ||
+          "Please check all required fields.",
       },
       { status: 400 }
     );
@@ -37,29 +40,37 @@ export async function POST(request: Request) {
   const resolved = await resolveAuthoritativePlanPrice({
     planId: d.planId,
     billingPeriod: "monthly",
-    currency: "INR",
+    currency: d.currency,
   });
 
+  const formattedFee = resolved
+    ? d.currency === "USD"
+      ? `$${resolved.amountMajor.toLocaleString("en-US")}`
+      : `₹${resolved.amountMajor.toLocaleString("en-IN")}`
+    : null;
+
   const isAds = d.inquiryType === "paid-ads";
-  const planTitle = resolved
-    ? `${resolved.planName} (₹${resolved.amountMajor.toLocaleString("en-IN")}/month)`
-    : d.planId === "custom-quote"
-      ? "Custom Quotation"
-      : d.planId;
+  const planTitle =
+    resolved && formattedFee
+      ? `${resolved.planName} (${formattedFee}/month)`
+      : d.planId === "custom-quote"
+        ? "Custom Quotation"
+        : d.planId;
 
   const requiredService = isAds
     ? `Paid Advertising Management — ${planTitle}`
     : `Social Media Management — ${planTitle}`;
 
   const budgetRange = isAds
-    ? `Mgmt Fee: ${resolved ? `₹${resolved.amountMajor.toLocaleString("en-IN")}/mo` : "Custom"} | Separate Client Meta Ad Budget: ${d.monthlyAdBudget || "To be discussed"}`
-    : resolved
-      ? `₹${resolved.amountMajor.toLocaleString("en-IN")}/month`
+    ? `Mgmt Fee: ${formattedFee ? `${formattedFee}/mo` : "Custom"} | Separate Client Meta Ad Budget: ${d.monthlyAdBudget || "To be discussed"}`
+    : formattedFee
+      ? `${formattedFee}/month`
       : "Custom Quotation";
 
   const descriptionLines = [
     `Business / Brand: ${d.businessName}`,
     `Inquiry Type: ${isAds ? "Paid Advertising Management" : "Social Media Management"}`,
+    `Preferred Currency: ${d.currency}${resolved && d.currency === "USD" ? ` (Live FX: 1 USD = ₹${resolved.appliedUsdRate.toFixed(2)})` : ""}`,
     `Selected Plan: ${planTitle}`,
     isAds
       ? `Estimated Separate Meta Ad Budget (Client Paid): ${d.monthlyAdBudget || "Not specified"}`
@@ -120,8 +131,5 @@ export async function POST(request: Request) {
     `,
   });
 
-  return NextResponse.json(
-    { ok: true, id: inserted.id },
-    { status: 201 }
-  );
+  return NextResponse.json({ ok: true, id: inserted.id }, { status: 201 });
 }

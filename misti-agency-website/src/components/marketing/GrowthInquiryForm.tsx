@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { CheckCircle2, AlertCircle, Loader2 } from "lucide-react";
+import type { CurrencyCode } from "@/lib/hooks/useCurrency";
 
 interface PlanOption {
   id: string;
@@ -12,28 +13,54 @@ interface GrowthInquiryFormProps {
   inquiryType: "social-media" | "paid-ads";
   plans: PlanOption[];
   defaultPlanId?: string;
+  currency?: CurrencyCode;
 }
+
+const INR_AD_BUDGETS = [
+  "₹5,000 – ₹10,000 / month",
+  "₹10,000 – ₹25,000 / month",
+  "₹25,000 – ₹50,000 / month",
+  "₹50,000 – ₹1,00,000 / month",
+  "₹1,00,000+ / month",
+];
+
+const USD_AD_BUDGETS = [
+  "$100 – $250 / month",
+  "$250 – $500 / month",
+  "$500 – $1,000 / month",
+  "$1,000 – $2,500 / month",
+  "$2,500+ / month",
+];
 
 export function GrowthInquiryForm({
   inquiryType,
   plans,
   defaultPlanId,
+  currency = "INR",
 }: GrowthInquiryFormProps) {
   const isAds = inquiryType === "paid-ads";
+  const budgetOptions = currency === "USD" ? USD_AD_BUDGETS : INR_AD_BUDGETS;
+
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [country, setCountry] = useState("India");
   const [businessName, setBusinessName] = useState("");
-  const [planId, setPlanId] = useState(defaultPlanId || plans[0]?.id || "custom-quote");
+  const [planId, setPlanId] = useState(
+    defaultPlanId || plans[0]?.id || "custom-quote"
+  );
   const [socialOrWebsiteUrl, setSocialOrWebsiteUrl] = useState("");
-  const [monthlyAdBudget, setMonthlyAdBudget] = useState("₹10,000 – ₹25,000 / month");
+  const [monthlyAdBudget, setMonthlyAdBudget] = useState(budgetOptions[1]);
   const [confirmed, setConfirmed] = useState(false);
   const [goals, setGoals] = useState("");
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
+
+  const activeBudget = budgetOptions.includes(monthlyAdBudget)
+    ? monthlyAdBudget
+    : budgetOptions[1];
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -46,6 +73,7 @@ export function GrowthInquiryForm({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           inquiryType,
+          currency,
           name,
           email,
           phone,
@@ -53,7 +81,7 @@ export function GrowthInquiryForm({
           businessName,
           planId,
           socialOrWebsiteUrl,
-          monthlyAdBudget: isAds ? monthlyAdBudget : "",
+          monthlyAdBudget: isAds ? activeBudget : "",
           hasRawAssetsOrAdAccount: confirmed,
           goals,
         }),
@@ -88,11 +116,12 @@ export function GrowthInquiryForm({
           <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600 mt-0.5" />
           <div>
             <h3 className="font-heading font-bold text-base">
-              {isAds ? "Paid Advertising" : "Social Media Management"} Inquiry Received
+              {isAds ? "Paid Advertising" : "Social Media Management"} Inquiry
+              Received
             </h3>
             <p className="mt-1 text-sm text-emerald-800">
-              Thank you! Our team has received your requirements and will reach out
-              within 24 business hours with onboarding details.
+              Thank you! Our team has received your requirements and will reach
+              out within 24 business hours with onboarding details.
             </p>
             <button
               type="button"
@@ -197,13 +226,17 @@ export function GrowthInquiryForm({
                 {p.label}
               </option>
             ))}
-            <option value="custom-quote">Custom Package / Multi-Platform Quote</option>
+            <option value="custom-quote">
+              Custom Package / Multi-Platform Quote
+            </option>
           </select>
         </div>
 
         <div>
           <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-[#5B6472]">
-            {isAds ? "Website or Instagram/FB Page URL" : "Instagram / Facebook Handle or URL"}
+            {isAds
+              ? "Website or Instagram/FB Page URL"
+              : "Instagram / Facebook Handle or URL"}
           </label>
           <input
             value={socialOrWebsiteUrl}
@@ -220,15 +253,15 @@ export function GrowthInquiryForm({
             Planned Monthly Meta Ad Budget (Paid Directly by You to Meta) *
           </label>
           <select
-            value={monthlyAdBudget}
+            value={activeBudget}
             onChange={(e) => setMonthlyAdBudget(e.target.value)}
             className="w-full rounded-lg border border-[#D9D9D9] bg-white px-3.5 py-2.5 text-sm text-[#111111] focus:border-[#009DFF] focus:outline-none"
           >
-            <option>₹5,000 – ₹10,000 / month</option>
-            <option>₹10,000 – ₹25,000 / month</option>
-            <option>₹25,000 – ₹50,000 / month</option>
-            <option>₹50,000 – ₹1,00,000 / month</option>
-            <option>₹1,00,000+ / month</option>
+            {budgetOptions.map((opt) => (
+              <option key={opt} value={opt}>
+                {opt}
+              </option>
+            ))}
           </select>
         </div>
       )}
