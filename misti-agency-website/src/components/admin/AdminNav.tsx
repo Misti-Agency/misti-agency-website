@@ -8,6 +8,7 @@ import {
   Briefcase,
   Users,
   FolderKanban,
+  IndianRupee,
   ExternalLink,
   LogOut,
   ShieldCheck,
@@ -32,6 +33,7 @@ export function AdminNav({
     { href: "/admin/inquiries", label: "Inquiries", icon: Briefcase, badge: newInquiries },
     { href: "/admin/clients", label: "Clients", icon: Users, badge: 0 },
     { href: "/admin/projects", label: "Projects", icon: FolderKanban, badge: 0 },
+    { href: "/admin/pricing", label: "Pricing", icon: IndianRupee, badge: 0 },
   ];
 
   async function handleLogout() {
@@ -101,7 +103,7 @@ export function AdminNav({
           <button
             type="button"
             onClick={handleLogout}
-            className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-rose-600 hover:bg-rose-50"
+            className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-rose-600 hover:bg-rose-50 cursor-pointer"
           >
             <LogOut className="h-3.5 w-3.5" />
             Sign Out
